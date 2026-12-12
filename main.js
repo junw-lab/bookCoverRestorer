@@ -14,16 +14,12 @@ fileInput.addEventListener("change", async () => {
         for (const file of files) {
             const dot = file.name.lastIndexOf(".")
             // Intend to use an API to find the proper title and author
-            const fileName = file.name.slice(0, dot)
             const extension = file.name.slice(dot + 1)
             if (file.size != 0) {
-                console.log("File: ", file)
-                const zip = new JSZip();
-                // access the archive of the epub
-                const archive = await zip.loadAsync(file)
-                findCoverPage(archive)                
+                const {title, creator, source, identifier} = await readFile(file)
+                // findCoverPage(archive)         
                 const dot = file.name.lastIndexOf(".")
-                lines.push(`${fileName} | ${file.size} bytes | ${extension}`)
+                lines.push(`${title} | ${creator} | ISBN: ${source} | ${file.size} bytes | ${extension}`)
                 
             } else {
                 lines.push(`Invalid entry. Possibly corrupted? ${file.size} bytes`)
@@ -35,19 +31,32 @@ fileInput.addEventListener("change", async () => {
 
     }
 })
-
-async function findCoverPage(archive){
-    // find the path to the opf file by looking inside container.xml
+async function readFile(file){
+    const zip = new JSZip();
+    // access the archive of the epub
+    const archive = await zip.loadAsync(file)
+    // package.opf stores metadata
+    // find the path to package.opf by looking inside container.xml
     const container = archive.file("META-INF/container.xml")
     const containerString = await container.async("string")
     const containerXml = new DOMParser().parseFromString(containerString, "text/xml")
     const rootFile = containerXml.querySelector('rootfile')
     const opfPath = rootFile.getAttribute('full-path')
-    
-    // the opf guide points to the cover page
     const opfFile = archive.file(opfPath)
     const opfString = await opfFile.async("string")
     const opfXml = new DOMParser().parseFromString(opfString, "text/xml")
+    const title = opfXml.querySelector('title').textContent
+    const creator = opfXml.querySelector('creator').textContent
+    // source isbn
+    const source  = opfXml.querySelector('source').textContent.slice(9)
+    // idenfier isbn
+    const identifier = opfXml.querySelector('identifier').textContent
+    return {title, creator, source, identifier}
+
+}
+
+async function findCoverPage(archive, opfXml){
+    // the opf guide points to the cover page
     const coverRef = opfXml.querySelector('guide reference[type="cover"]')
     const coverHref = coverRef.getAttribute("href")
 

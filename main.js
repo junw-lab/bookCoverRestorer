@@ -6,11 +6,15 @@ fileInput.addEventListener("change", async () => {
     if (files.length == 0) {
         output.textContent = 'Nothing uploaded yet...'
     } else {
-        const names = []
+        const lines = []
         for (const file of files){
-            names.push(file.name)
+            const dot = file.name.lastIndexOf(".")
+            const extension = file.name.slice(dot + 1)
+            // Intend to use an API to find the proper title and author
+            const fileName = file.name.slice(0, dot)
+            lines.push(`${fileName} | ${file.size} bytes | ${extension}`)
         }
-        output.textContent = `Files:\n${names.join("\n")}`
+        output.textContent = `Files:\n${lines.join("\n")}`
         
     }
 })

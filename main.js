@@ -10,24 +10,30 @@ fileInput.addEventListener("change", async () => {
     if (files.length == 0) {
         output.textContent = 'Nothing uploaded yet...'
     } else {
-        const lines = []
         for (const file of files) {
+            const bookDiv = document.createElement('div')
+            const paragraph = document.createElement('p')
+            
+
             const dot = file.name.lastIndexOf(".")
             // Intend to use an API to find the proper title and author
             const extension = file.name.slice(dot + 1)
             if (file.size != 0) {
                 const {title, creator, source, identifier} = await readFile(file)
-                // findCoverPage(archive)         
                 const dot = file.name.lastIndexOf(".")
-                lines.push(`${title} | ${creator} | ISBN: ${source} | ${file.size} bytes | ${extension}`)
+                paragraph.textContent = (`${title} | ${creator} | ISBN: ${source} | ${file.size} bytes | ${extension}`)
+                bookDiv.append(paragraph)
                 
             } else {
-                lines.push(`Invalid entry. Possibly corrupted? ${file.size} bytes`)
+                paragraph.textContent = `Invalid entry. Possibly corrupted? ${file.size} bytes`
+                bookDiv.append(paragraph)
+
             }
             
         }
         const numberedLines = lines.map((line, index) => `${index + 1}. ${line}`)
         output.textContent = `Files:\n${numberedLines.join("\n")}`
+        
 
     }
 })
@@ -51,11 +57,12 @@ async function readFile(file){
     const source  = opfXml.querySelector('source').textContent.slice(9)
     // idenfier isbn
     const identifier = opfXml.querySelector('identifier').textContent
+    findCoverPage(archive, opfPath, opfXml, title, creator)
     return {title, creator, source, identifier}
 
 }
 
-async function findCoverPage(archive, opfXml){
+async function findCoverPage(archive, opfPath, opfXml, trackName, artistName){
     // the opf guide points to the cover page
     const coverRef = opfXml.querySelector('guide reference[type="cover"]')
     const coverHref = coverRef.getAttribute("href")
@@ -69,4 +76,32 @@ async function findCoverPage(archive, opfXml){
     const queryCoverXml = coverXml.querySelector("svg")
     // find the svg cover of the book (what gets displayed on the first page)
     console.log("Cover xml: ", queryCoverXml)
+    retrieveExternalCover(trackName, artistName)
+    
+}
+
+async function retrieveExternalCover(trackName, artistName){
+    const search = encodeURIComponent(`${trackName} ${artistName}`)
+    const response = await fetch( `https://itunes.apple.com/search?term=${search}&entity=ebook&limit=1`)
+    const data = await response.json()
+    // request 1200x1200 high quality cover
+    const coverUrl = data.results[0].artworkUrl100.replace("100x100bb", "1200x1200bb")
+    console.log('coverUrl: ', coverUrl)
+    const imageResponse = await (await fetch(coverUrl)).blob()
+    console.log('imageResponse: ', imageResponse)
+    const imageUrl = URL.createObjectURL(imageResponse)
+    console.log("imageUrl: ", imageUrl)
+    const image = document.createElement('img')
+    image.src = imageUrl
+    output.append(image)
+    // Return object
+    // {
+    //     "resultCount": 1,
+    //     "results": {
+    //         [
+    //             "trackName": trackName,
+    //             "artistName": artistName
+    //         ]
+    //     }
+    // }
 }
